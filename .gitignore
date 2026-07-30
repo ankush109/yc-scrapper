@@ -1,0 +1,10 @@
+out/
+cache/
+cache_apollo/
+cache_github/
+.apollo_usage.json
+node_modules/
+package*.json
+__pycache__/
+*.pyc
+.DS_Store
