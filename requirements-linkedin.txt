@@ -1,0 +1,12 @@
+# Only enrich_linkedin.py and create_linkedin_session.py need these.
+# The rest of the pipeline stays stdlib-only.
+#
+#   pip3 install -r requirements-linkedin.txt
+#   playwright install chromium
+#
+# Swap the PyPI pin below for an editable install if you are developing the
+# scraper alongside this repo:
+#   pip3 install -e /Users/ankush/Documents/personal/linkedin_scraper
+
+linkedin-scraper>=3.1.2
+playwright>=1.40.0
