@@ -2,9 +2,15 @@ out/
 cache/
 cache_apollo/
 cache_github/
+cache_linkedin/
+cache_email/
 .apollo_usage.json
+.email_usage.json
+linkedin_session.json
+.env
 node_modules/
 package*.json
 __pycache__/
 *.pyc
 .DS_Store
+.lucid/

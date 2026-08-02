@@ -1,11 +1,13 @@
 # YC company + people scraper
 
-Two stages, both stdlib-only (no pip installs):
-
 | Script | What it does | Cost |
 |---|---|---|
 | `yc_scrape.py` | Every YC company + founder/CEO profiles, filterable by industry / tag / region / status / batch | free |
 | `enrich_apollo.py` | ~N people per company via Apollo's official API — title, LinkedIn URL, past employers, verified email | Apollo credits |
+| `enrich_linkedin.py` | Full LinkedIn profile behind each founder's URL — career history, education, about, contact panel | free, but burns a LinkedIn account |
+
+Everything is stdlib-only (no pip installs) **except** `enrich_linkedin.py`, which
+needs Playwright — see [§3](#3-linkedin-profiles).
 
 ## 1. Companies + founders
 
@@ -70,12 +72,58 @@ Budgeting: roughly **2 search calls per company**, plus 1 reveal call per person
 `--reveal`. So 10 people/company with reveal ≈ 12 calls/company → ~50 companies/day
 on the free tier.
 
+## 3. LinkedIn profiles
+
+Stage 1 already gives you a `founder_linkedin` URL for ~99% of founders. This stage
+follows it and scrapes the profile itself, via the
+[`linkedin_scraper`](https://github.com/joeyism/linkedin_scraper) package (Playwright,
+async). Setup, once:
+
+```bash
+pip3 install -r requirements-linkedin.txt
+playwright install chromium
+python3 create_linkedin_session.py     # browser opens, you log in by hand
+```
+
+Then:
+
+```bash
+python3 enrich_linkedin.py --limit 5                # sanity check
+python3 enrich_linkedin.py --batch "Winter 2025"    # subset by YC batch
+python3 enrich_linkedin.py --delay 12 --headed      # slower, watch it work
+```
+
+Writes `out/linkedin_people.{json,csv,xlsx}` — current title and employer, the full
+experience and education history, about text, open-to-work flag, and any email /
+website / Twitter the person published in their contact panel.
+
+**Read this before running it at scale.** Apollo and GitHub are sanctioned APIs;
+this one is not. LinkedIn's User Agreement prohibits automated scraping, and their
+anti-bot layer escalates with volume — checkpoints, CAPTCHAs, then restriction of
+the logged-in account. So:
+
+- Use a throwaway account, never your real one. The session file is plain-text
+  credentials (gitignored — keep it that way).
+- **One profile is 13 page loads**, not one: the scraper visits `/details/experience`,
+  `/details/education`, `/details/interests`, `/details/contact-info` and eight
+  accomplishment sections (certifications, honors, publications, patents, courses,
+  projects, languages, organizations). Budget ~40s per profile before `--delay`.
+- `out/founders.json` holds 10,722 unique profile URLs. Scraping all of them is
+  ~139,000 page requests and ~6 days of continuous driving — no account survives that.
+  This is a `--batch`-scoped tool; treat a few hundred profiles as the practical ceiling
+  per account.
+- A checkpoint/CAPTCHA aborts the run immediately rather than retrying through it,
+  as does `--max-failures` consecutive errors. If that fires, wait it out — don't
+  restart straight away.
+- Profiles are cached, so resuming costs nothing.
+
 ## Caching
 
 - `cache/` — YC company detail pages
 - `cache_apollo/` — Apollo search + match responses
+- `cache_linkedin/` — one JSON per scraped LinkedIn profile
 
-Both make reruns nearly free and let interrupted runs resume. Delete to force refetch.
+All make reruns nearly free and let interrupted runs resume. Delete to force refetch.
 
 ## Notes
 
@@ -86,7 +134,8 @@ Both make reruns nearly free and let interrupted runs resume. Delete to force re
   the index holds ~6.1k companies.
 - YC's `robots.txt` disallows `/companies?*` (filtered listing URLs); `/companies/<slug>`
   detail pages are allowed, and that's all this fetches.
-- LinkedIn is never scraped. LinkedIn URLs come from YC's published founder data and from
-  Apollo's licensed person records.
+- LinkedIn URLs come from YC's published founder data and from Apollo's licensed person
+  records. Stages 1–2 never touch LinkedIn itself; `enrich_linkedin.py` (opt-in, §3) does,
+  against LinkedIn's User Agreement and at the cost of the account you log in with.
 - Apollo is the data controller for contact data and handles opt-out/suppression. You are
   the sender of record for anything you mail — CAN-SPAM and GDPR obligations are yours.
